@@ -1,0 +1,88 @@
+[package]
+name = "siege-music"
+version = "0.16.1"
+edition = "2024"
+description = "A light YouTube Music player: streams audio only, no browser, no sign-in, no ads"
+license = "GPL-3.0-or-later"
+
+# The window is drawn on the CPU (winit + softbuffer + src/raster.rs): no GPU driver
+# is loaded into the process, which is where the first build's ~250 MB went.
+
+[dependencies]
+egui = { version = "0.38.0", default-features = false }
+epaint_default_fonts = "0.38.0"
+egui-winit = { version = "0.38.0", default-features = false, features = ["clipboard"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+softbuffer = { version = "0.4.8", default-features = false }
+
+symphonia = { version = "0.5.5", default-features = false, features = ["aac", "isomp4"] }
+rustypipe = "0.11.4"
+reqwest = { version = "0.12", default-features = false, features = ["default-tls", "blocking", "json"] }
+# song thumbnails (src/art.rs)
+zune-jpeg = { version = "0.5.15", default-features = false, features = ["std", "x86"] }
+bytes = "1"
+tokio = { version = "1.54.1", features = ["rt", "sync", "time", "macros", "fs", "io-util"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+memmap2 = "0.9"
+skrifa = "0.49"
+# listen together (src/together.rs): notes sealed with XChaCha20-Poly1305
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+getrandom = "0.3"
+base64 = "0.22"
+windows = { version = "0.62.2", features = [
+    "Foundation",
+    "Media",
+    "Win32_Foundation",
+    "Win32_Storage_FileSystem",
+    "Win32_System_WinRT",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_SystemInformation",
+    "Win32_System_Console",
+    "Win32_System_Threading",
+    "Win32_System_Performance",
+    "Win32_System_Memory",
+    # the sound card (src/deck.rs: WASAPI, shared mode)
+    "Win32_Media_Audio",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Variant",
+    "Win32_System_Ole",
+    # the video window (src/bin/siege-music-video.rs; the player itself never loads these)
+    "Win32_Media_MediaFoundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Dwm",
+    # the video's controls, drawn over the picture
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+] }
+# Direct2D's points (the video's controls); already built as a part of `windows`
+windows-numerics = "0.3.1"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = 0
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+
+[build-dependencies]
+embed-manifest = "1.5.1"
+# panic stays "unwind": a decoder panic on a broken file then ends only that song's
+# decode thread (it is caught and the song skipped) instead of closing the player.
